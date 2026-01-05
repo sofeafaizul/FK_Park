@@ -32,7 +32,7 @@ GROUP BY pa.areaID
 <!-- CHARTS -->
 <div class="dashboard-grid">
     <div class="chart-card">
-        <h4>Booking Status Distribution</h4>
+        <h4>LOLOLOO Booking Status Distribution</h4>
         <canvas id="statusChart"></canvas>
     </div>
 
