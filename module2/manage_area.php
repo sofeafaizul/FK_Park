@@ -1,5 +1,13 @@
 <?php
-include 'db.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
+
+if ($_SESSION['user_role'] != 'admin') {
+    header("Location: ../module1/dashboard.php");
+    exit();
+}
 
 $error = "";
 
@@ -13,22 +21,25 @@ if (isset($_POST['add'])) {
     if ($capacity > 10 || $capacity < 1) {
         $error = "❌ Capacity must be between 1 and 10 only.";
     } else {
-        mysqli_query($conn, "INSERT INTO parkingarea
+        $stmt = $conn->prepare("INSERT INTO parkingarea
             (areaName, type, status, capacity)
-            VALUES ('$name','$type','$status','$capacity')");
+            VALUES (?, ?, ?, ?)");
+        $stmt->execute([$name, $type, $status, $capacity]);
     }
 }
 
 /* DELETE PARKING AREA */
 if (isset($_GET['delete'])) {
-    mysqli_query($conn, "DELETE FROM parkingarea WHERE areaID=".$_GET['delete']);
+    $stmt = $conn->prepare("DELETE FROM parkingarea WHERE areaID=?");
+    $stmt->execute([$_GET['delete']]);
 }
 
 /* GET DATA FOR EDIT */
 $editData = null;
 if (isset($_GET['edit'])) {
-    $result = mysqli_query($conn, "SELECT * FROM parkingarea WHERE areaID=".$_GET['edit']);
-    $editData = mysqli_fetch_assoc($result);
+    $stmt = $conn->prepare("SELECT * FROM parkingarea WHERE areaID=?");
+    $stmt->execute([$_GET['edit']]);
+    $editData = $stmt->fetch();
 }
 
 /* UPDATE PARKING AREA */
@@ -42,85 +53,187 @@ if (isset($_POST['update'])) {
     if ($capacity > 10 || $capacity < 1) {
         $error = "❌ Capacity must be between 1 and 10 only.";
     } else {
-        mysqli_query($conn, "UPDATE parkingarea SET
-            areaName='$name',
-            type='$type',
-            status='$status',
-            capacity='$capacity'
-            WHERE areaID=$id");
+        $stmt = $conn->prepare("UPDATE parkingarea SET
+            areaName=?,
+            type=?,
+            status=?,
+            capacity=?
+            WHERE areaID=?");
+        $stmt->execute([$name, $type, $status, $capacity, $id]);
     }
 }
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Manage Parking Area</title>
-    <link rel="stylesheet" href="stylem2.css">
+<meta charset="UTF-8">
+<title>Manage Parking Area</title>
+
+<style>
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+}
+
+/* ===== BLUE HEADER (SAME STYLE) ===== */
+.top-header {
+    background: #0d6efd;
+    padding: 14px 25px;
+}
+
+.top-header a {
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.top-header a:hover {
+    text-decoration: underline;
+}
+
+/* ===== PAGE LAYOUT ===== */
+.container {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+/* ===== FORM & TABLE ===== */
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-bottom: 25px;
+}
+
+h3 {
+    margin-top: 0;
+    color: #0d6efd;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+    font-weight: 600;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 6px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    margin-top: 20px;
+    background: #0d6efd;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+
+th {
+    background: #f1f1f1;
+}
+
+.action-links a {
+    color: #0d6efd;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.action-links a:hover {
+    text-decoration: underline;
+}
+</style>
 </head>
+
 <body>
 
-<div class="header">
-    <h2>Manage Parking Area</h2>
+<!-- 🔵 BLUE HEADER WITH BACK LINK -->
+<div class="top-header">
+    <a href="../module1/dashboard.php">← Back to Dashboard</a>
 </div>
 
 <div class="container">
 
-<a class="back" href="index.php">← Back to Dashboard</a>
+<div class="card">
+    <h3>Manage Parking Area</h3>
 
-<!-- ERROR MESSAGE -->
-<?php if ($error) { ?>
-    <p style="color:red; font-weight:bold;"><?= $error ?></p>
-<?php } ?>
-
-<!-- ADD / EDIT FORM -->
-<form method="POST">
-
-    <?php if ($editData) { ?>
-        <input type="hidden" name="areaID" value="<?= $editData['areaID']; ?>">
+    <!-- ERROR MESSAGE -->
+    <?php if ($error) { ?>
+        <p style="color:red; font-weight:bold;"><?= $error ?></p>
     <?php } ?>
 
-    <label>Area Name</label>
-    <input type="text" name="areaName" required
-           value="<?= $editData['areaName'] ?? ''; ?>">
+    <!-- ADD / EDIT FORM -->
+    <form method="POST">
 
-    <label>Type</label>
-    <select name="type">
-        <option value="covered" <?= (isset($editData) && $editData['type']=='covered') ? 'selected' : ''; ?>>
-            Covered
-        </option>
-        <option value="open" <?= (isset($editData) && $editData['type']=='open') ? 'selected' : ''; ?>>
-            Open
-        </option>
-    </select>
+        <?php if ($editData) { ?>
+            <input type="hidden" name="areaID" value="<?= $editData['areaID']; ?>">
+        <?php } ?>
 
-    <label>Status</label>
-    <select name="status">
-        <option value="active" <?= (isset($editData) && $editData['status']=='active') ? 'selected' : ''; ?>>
-            Active
-        </option>
-        <option value="inactive" <?= (isset($editData) && $editData['status']=='inactive') ? 'selected' : ''; ?>>
-            Inactive
-        </option>
-    </select>
+        <label>Area Name</label>
+        <input type="text" name="areaName" required
+               value="<?= $editData['areaName'] ?? ''; ?>">
 
-    <label>Capacity (Max 10)</label>
-    <input type="number"
-           name="capacity"
-           min="1"
-           max="10"
-           required
-           value="<?= $editData['capacity'] ?? ''; ?>">
+        <label>Type</label>
+        <select name="type">
+            <option value="covered" <?= ($editData && $editData['type']=='covered')?'selected':'' ?>>
+                Covered
+            </option>
+            <option value="open" <?= ($editData && $editData['type']=='open')?'selected':'' ?>>
+                Open
+            </option>
+        </select>
 
-    <?php if ($editData) { ?>
-        <button type="submit" name="update">Update Parking Area</button>
-    <?php } else { ?>
-        <button type="submit" name="add">Add Parking Area</button>
-    <?php } ?>
+        <label>Status</label>
+        <select name="status">
+            <option value="active" <?= ($editData && $editData['status']=='active')?'selected':'' ?>>
+                Active
+            </option>
+            <option value="inactive" <?= ($editData && $editData['status']=='inactive')?'selected':'' ?>>
+                Inactive
+            </option>
+        </select>
 
-</form>
+        <label>Capacity (Max 10)</label>
+        <input type="number" name="capacity" min="1" max="10" required
+               value="<?= $editData['capacity'] ?? ''; ?>">
+
+        <?php if ($editData) { ?>
+            <button type="submit" name="update">Update Parking Area</button>
+        <?php } else { ?>
+            <button type="submit" name="add">Add Parking Area</button>
+        <?php } ?>
+
+    </form>
+</div>
 
 <!-- PARKING AREA TABLE -->
+<div class="card">
 <table>
 <tr>
     <th>ID</th>
@@ -132,15 +245,15 @@ if (isset($_POST['update'])) {
 </tr>
 
 <?php
-$result = mysqli_query($conn, "SELECT * FROM parkingarea");
-while ($row = mysqli_fetch_assoc($result)) {
+$result = $conn->query("SELECT * FROM parkingarea");
+while ($row = $result->fetch()) {
     echo "<tr>
         <td>{$row['areaID']}</td>
         <td>{$row['areaName']}</td>
         <td>{$row['type']}</td>
         <td>{$row['status']}</td>
         <td>{$row['capacity']}</td>
-        <td>
+        <td class='action-links'>
             <a href='manage_area.php?edit={$row['areaID']}'>Edit</a> |
             <a href='manage_area.php?delete={$row['areaID']}'
                onclick=\"return confirm('Delete this area?')\">
@@ -151,7 +264,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 ?>
 </table>
+</div>
 
 </div>
+
 </body>
 </html>

@@ -15,8 +15,8 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     <div class="nav-left">
         <span class="app-logo">🅿️ FKPark</span>
 
-        <a href="adminDashboard.php"
-           class="nav-link <?= ($currentPage == 'adminDashboard.php') ? 'active' : '' ?>">
+        <a href="../module1/dashboard.php"
+           class="nav-link <?= ($currentPage == '../module1/dashboard.php') ? 'active' : '' ?>">
            Dashboard
         </a>
 
@@ -39,9 +39,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         
     </div>
 
-    <div class="nav-right">
-        <span class="user-name">Sarah Zul Azri</span>
-    </div>
+    
 </div>
 
 <div class="container">

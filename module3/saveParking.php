@@ -1,6 +1,8 @@
 <?php
-require 'session.php';
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
 
 if (!isset($_POST['bookingID'], $_POST['plateNo'])) {
     die("Invalid access");
@@ -8,7 +10,7 @@ if (!isset($_POST['bookingID'], $_POST['plateNo'])) {
 
 $bookingID = $_POST['bookingID'];
 $plateNo   = trim($_POST['plateNo']);
-$studentID = $_SESSION['studentID'];
+$studentID = $_SESSION['user_id'];
 
 $date   = date("Y-m-d");
 $timeIn = date("H:i:s");
@@ -23,10 +25,9 @@ $plateCheck = $conn->prepare("
       AND studentID = ?
       AND grantStatus = 'approved'
 ");
-$plateCheck->bind_param("si", $plateNo, $studentID);
-$plateCheck->execute();
+$plateCheck->execute([$plateNo, $studentID]);
 
-if ($plateCheck->get_result()->num_rows == 0) {
+if ($plateCheck->rowCount() == 0) {
     echo "<script>
             alert('Invalid car plate number. This vehicle is not registered under your account.');
             window.history.back();
@@ -43,10 +44,9 @@ $check = $conn->prepare("
     WHERE bookingID = ?
       AND timeOut IS NULL
 ");
-$check->bind_param("i", $bookingID);
-$check->execute();
+$check->execute([$bookingID]);
 
-if ($check->get_result()->num_rows > 0) {
+if ($check->rowCount() > 0) {
     die("Parking already recorded");
 }
 
@@ -57,17 +57,17 @@ $stmt = $conn->prepare("
     INSERT INTO parkingstatus (bookingID, date, timeIn)
     VALUES (?, ?, ?)
 ");
-$stmt->bind_param("iss", $bookingID, $date, $timeIn);
-$stmt->execute();
+$stmt->execute([$bookingID, $date, $timeIn]);
 
 /* ===============================
    4. UPDATE BOOKING STATUS
    =============================== */
-$conn->query("
+$updateStmt = $conn->prepare("
     UPDATE booking
     SET status = 'completed'
-    WHERE bookingID = $bookingID
+    WHERE bookingID = ?
 ");
+$updateStmt->execute([$bookingID]);
 
 /* ===============================
    5. REDIRECT

@@ -1,8 +1,10 @@
 <?php
-require 'session.php';
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
 
-$studentID = $_SESSION['studentID'];
+requireLogin();
+
+$studentID = $_SESSION['user_id'];
 $spaceID   = $_POST['spaceID'];
 $date      = $_POST['date'];
 
@@ -17,16 +19,17 @@ $qrCode = 'QR-' . uniqid();
 /* ===============================
    1. CLASH CHECK (BEFORE INSERT)
    =============================== */
-$check = $conn->query("
+$checkStmt = $conn->prepare("
     SELECT *
     FROM booking
-    WHERE spaceID = '$spaceID'
-      AND date = '$date'
+    WHERE spaceID = ?
+      AND date = ?
       AND status = 'booked'
-      AND ('$start' < endTime AND '$end' > startTime)
+      AND (? < endTime AND ? > startTime)
 ");
+$checkStmt->execute([$spaceID, $date, $start, $end]);
 
-if ($check->num_rows > 0) {
+if ($checkStmt->rowCount() > 0) {
     echo "<script>
             alert('Booking clash detected! Please choose another time.');
             window.location.href = 'makeBooking.php';
@@ -37,12 +40,13 @@ if ($check->num_rows > 0) {
 /* ===============================
    2. INSERT BOOKING (ONCE ONLY)
    =============================== */
-$conn->query("
+$insertStmt = $conn->prepare("
     INSERT INTO booking
     (studentID, spaceID, startTime, endTime, status, date, qrBookingCode)
     VALUES
-    ('$studentID', '$spaceID', '$start', '$end', 'booked', '$date', '$qrCode')
+    (?, ?, ?, ?, 'booked', ?, ?)
 ");
+$insertStmt->execute([$studentID, $spaceID, $start, $end, $date, $qrCode]);
 
 /* ===============================
    3. REDIRECT

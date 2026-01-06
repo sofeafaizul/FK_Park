@@ -1,6 +1,14 @@
 <?php
-include 'db.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
 include 'phpqrcode/qrlib.php';
+
+requireLogin();
+
+if ($_SESSION['user_role'] != 'admin') {
+    header("Location: ../module1/dashboard.php");
+    exit();
+}
 
 $error = "";
 $success = "";
@@ -11,15 +19,15 @@ if (isset($_POST['add'])) {
     $end = $_POST['endSpace'];
 
     // Get capacity
-    $area = mysqli_fetch_assoc(
-        mysqli_query($conn, "SELECT capacity FROM parkingarea WHERE areaID='$areaID'")
-    );
+    $stmt = $conn->prepare("SELECT capacity FROM parkingarea WHERE areaID=?");
+    $stmt->execute([$areaID]);
+    $area = $stmt->fetch();
     $capacity = $area['capacity'];
 
     // Count existing spaces
-    $count = mysqli_fetch_assoc(
-        mysqli_query($conn, "SELECT COUNT(*) AS total FROM parkingspace WHERE areaID='$areaID'")
-    )['total'];
+    $stmt = $conn->prepare("SELECT COUNT(*) AS total FROM parkingspace WHERE areaID=?");
+    $stmt->execute([$areaID]);
+    $count = $stmt->fetch()['total'];
 
     // Extract prefix & number
     preg_match('/([A-Za-z]*)(\d+)/', $start, $s);
@@ -45,9 +53,10 @@ if (isset($_POST['add'])) {
             QRcode::png($qrData, $filePath, QR_ECLEVEL_L, 5);
 
             // Save to DB
-            mysqli_query($conn, "INSERT INTO parkingspace
+            $stmt = $conn->prepare("INSERT INTO parkingspace
                 (areaID, spaceNo, qrCode)
-                VALUES ('$areaID','$spaceNo','$fileName')");
+                VALUES (?, ?, ?)");
+            $stmt->execute([$areaID, $spaceNo, $fileName]);
         }
         $success = "✅ Parking spaces & QR codes generated successfully!";
     }
@@ -55,44 +64,142 @@ if (isset($_POST['add'])) {
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Manage Parking Space</title>
-    <link rel="stylesheet" href="stylem2.css">
+<meta charset="UTF-8">
+<title>Manage Parking Space</title>
+
+<style>
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+}
+
+/* ===== BLUE HEADER (CONSISTENT STYLE) ===== */
+.top-header {
+    background: #0d6efd;
+    padding: 14px 25px;
+}
+
+.top-header a {
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.top-header a:hover {
+    text-decoration: underline;
+}
+
+/* ===== PAGE LAYOUT ===== */
+.container {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+/* ===== CARD ===== */
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-bottom: 25px;
+}
+
+h3 {
+    margin-top: 0;
+    color: #0d6efd;
+}
+
+/* ===== FORM ===== */
+label {
+    display: block;
+    margin-top: 12px;
+    font-weight: 600;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 6px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    margin-top: 20px;
+    background: #0d6efd;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: 0.9;
+}
+
+/* ===== TABLE ===== */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+
+th {
+    background: #f1f1f1;
+}
+</style>
 </head>
+
 <body>
 
-<div class="header">
-    <h2>Manage Parking Space</h2>
+<!-- 🔵 BLUE HEADER WITH BACK LINK -->
+<div class="top-header">
+    <a href="../module1/dashboard.php">← Back to Dashboard</a>
 </div>
 
 <div class="container">
 
-<a class="back" href="index.php">← Back to Dashboard</a>
+<!-- FORM CARD -->
+<div class="card">
+    <h3>Manage Parking Space</h3>
 
-<?php if ($error) echo "<p style='color:red'>$error</p>"; ?>
-<?php if ($success) echo "<p style='color:green'>$success</p>"; ?>
+    <?php if ($error) echo "<p style='color:red;font-weight:600'>$error</p>"; ?>
+    <?php if ($success) echo "<p style='color:green;font-weight:600'>$success</p>"; ?>
 
-<form method="POST">
-    <label>Parking Area</label>
-    <select name="areaID" required>
-        <?php
-        $areas = mysqli_query($conn, "SELECT * FROM parkingarea");
-        while ($a = mysqli_fetch_assoc($areas)) {
-            echo "<option value='{$a['areaID']}'>{$a['areaName']}</option>";
-        }
-        ?>
-    </select>
+    <form method="POST">
+        <label>Parking Area</label>
+        <select name="areaID" required>
+            <?php
+            $areas = $conn->query("SELECT * FROM parkingarea");
+            while ($a = $areas->fetch()) {
+                echo "<option value='{$a['areaID']}'>{$a['areaName']}</option>";
+            }
+            ?>
+        </select>
 
-    <label>Start Space (e.g. A1)</label>
-    <input type="text" name="startSpace" required>
+        <label>Start Space (e.g. A1)</label>
+        <input type="text" name="startSpace" required>
 
-    <label>End Space (e.g. A10)</label>
-    <input type="text" name="endSpace" required>
+        <label>End Space (e.g. A10)</label>
+        <input type="text" name="endSpace" required>
 
-    <button type="submit" name="add">Generate Spaces & QR</button>
-</form>
+        <button type="submit" name="add">Generate Spaces & QR</button>
+    </form>
+</div>
 
+<!-- TABLE CARD -->
+<div class="card">
 <table>
 <tr>
     <th>ID</th>
@@ -106,8 +213,8 @@ $sql = "SELECT parkingspace.*, parkingarea.areaName
         FROM parkingspace
         JOIN parkingarea ON parkingspace.areaID = parkingarea.areaID";
 
-$result = mysqli_query($conn, $sql);
-while ($row = mysqli_fetch_assoc($result)) {
+$result = $conn->query($sql);
+while ($row = $result->fetch()) {
     echo "<tr>
         <td>{$row['spaceID']}</td>
         <td>{$row['areaName']}</td>
@@ -119,7 +226,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 ?>
 </table>
+</div>
 
 </div>
+
 </body>
 </html>

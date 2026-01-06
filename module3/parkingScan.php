@@ -1,6 +1,8 @@
 <?php
-require 'session.php';
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
 
 if (!isset($_GET['bookingID'])) {
     die("Invalid QR Code");

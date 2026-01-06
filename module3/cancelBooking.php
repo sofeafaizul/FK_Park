@@ -1,12 +1,16 @@
 <?php
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
 
 $id = $_GET['id'];
 
-$conn->query("
+$stmt = $conn->prepare("
     UPDATE booking
     SET status='cancelled'
-    WHERE bookingID='$id'
+    WHERE bookingID=?
 ");
+$stmt->execute([$id]);
 
 header("Location: bookingList.php");

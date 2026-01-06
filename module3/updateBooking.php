@@ -1,11 +1,17 @@
 <?php
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
+
 include 'header.php';
 
 $id = $_GET['id'];
-$b = $conn->query("
-    SELECT * FROM booking WHERE bookingID='$id'
-")->fetch_assoc();
+$stmt = $conn->prepare("
+    SELECT * FROM booking WHERE bookingID=?
+");
+$stmt->execute([$id]);
+$b = $stmt->fetch();
 ?>
 
 <div class="card">

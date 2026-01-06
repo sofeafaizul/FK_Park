@@ -1,6 +1,8 @@
 <?php
-require 'session.php';
-require 'db_connection.php';
+require '../module1/session.php';
+require '../module1/db_connection.php';
+
+requireLogin();
 
 if (!isset($_GET['bookingID'])) {
     die("Booking ID missing");
@@ -16,9 +18,8 @@ $stmt = $conn->prepare("
     JOIN vehicle v ON b.studentID = v.studentID
     WHERE b.bookingID = ?
 ");
-$stmt->bind_param("i", $bookingID);
-$stmt->execute();
-$data = $stmt->get_result()->fetch_assoc();
+$stmt->execute([$bookingID]);
+$data = $stmt->fetch();
 ?>
 
 <!DOCTYPE html>
